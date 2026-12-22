@@ -1,0 +1,140 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GugelGPT TV · Пульт</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:980px;padding:5vh 24px;color:#f2efff;background:radial-gradient(ellipse at 86% 0%,#30254c,transparent 58%),#121119;min-height:100vh;font:16px 'Segoe UI',sans-serif}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:6vh}strong{font-size:22px;letter-spacing:-.6px}b{color:#d5bbff}small,p,footer{color:#bcb6cb;line-height:1.55}small{font-size:14px}main{display:grid;grid-template-columns:340px 1fr;gap:20px}section,form{padding:28px;border-radius:32px;background:#23212e;border:1px solid #ffffff0f}form{max-width:440px;margin:12vh auto 0}h1,h2{margin:0 0 16px;letter-spacing:-.6px;font-weight:600}button,input{font:inherit;color:inherit;border:0;border-radius:40px;padding:15px 20px;background:#383548;cursor:pointer}button:hover{background:#524d68}button:disabled{opacity:.52;cursor:default}button:active{transform:scale(.94)}button:focus-visible,input:focus-visible{outline:3px solid #feddb7;outline-offset:3px}.primary{background:#d3bcff;color:#321b57;font-weight:600}.primary:hover{background:#eadcff}form input{width:100%;letter-spacing:10px;text-align:center;font-size:30px;margin:10px 0 18px;cursor:text}form button{width:100%}#error{color:#ffb6ac;display:block;margin-top:12px}
+#pad{margin:22px auto;display:grid;grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,76px);justify-content:center;align-content:center;border-radius:50%;width:258px;height:258px;background:#312d41}#pad button{font-size:22px;background:transparent;padding:0}#pad button:hover{background:#49415e}#pad .primary{background:#d3bcff}nav button{flex:1}main section:first-child nav button{padding-inline:6px;white-space:nowrap}main button[data-c="menu"]{flex:0 0 52px}article{border-radius:24px;padding:28px 14px;text-align:center;background:linear-gradient(120deg,#45355e,#2c344b);margin:18px 0 22px;overflow-wrap:anywhere}svg{display:block;margin:0 auto 16px;color:#dbcbfd}#title{font-size:19px;margin:14px 0}#seek{width:100%;accent-color:#c7aeff;padding:0;margin:20px 0 8px}footer{font-size:14px;margin:18px 0}#exit{background:transparent;color:#d2c0f6}#state{color:#b5eddb}[hidden]{display:none!important}@media(max-width:770px){main{grid-template-columns:1fr}section{padding:18px}body{padding:20px 12px}header{margin-bottom:24px}nav button{padding:14px 10px}}
+#mirror{display:flex;align-items:center;gap:18px;justify-content:space-between;margin-bottom:20px;background:linear-gradient(115deg,#332b4b,#242336)}#mirror h2{margin-bottom:5px;font-size:21px}#share{flex:none}#share:not(.primary){background:#763b51;color:white}@media(max-width:770px){#mirror{align-items:stretch;flex-direction:column}} </style>
+<header><strong><b>✦</b> GugelGPT TV</strong><small id="state">Пульт для проектора</small></header>
+<form id="pair"><h1>Подключить пульт</h1><p>На главном экране проектора выберите «Пульт» и введите шесть цифр с экрана.</p><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus placeholder="000000" aria-label="PIN"><button class="primary">Подключить</button><small id="error" role="alert"></small></form>
+<div id="dashboard" hidden><section id="mirror"><div><h2>Экран компьютера</h2><small id="screenInfo" role="status">Выберите «Весь экран» и включите системный звук либо поделитесь вкладкой со звуком.</small></div><button id="share" disabled class="primary">Показать экран</button></section><main><section><nav><button data-c="back">↩ Назад</button><button data-c="menu" aria-label="Меню">☰</button><button data-c="home">⌂ Домой</button></nav>
+<div id="pad"><i></i><button data-c="up">↑</button><i></i><button data-c="left">←</button><button data-c="ok" class="primary">OK</button><button data-c="right">→</button><i></i><button data-c="down">↓</button></div>
+<nav><button data-c="quieter">−</button><small id="vol">Звук</small><button data-c="louder">+</button></nav></section>
+<section><h2>Кино с компьютера</h2><article><svg width="62" height="48" viewBox="0 0 62 48" fill="none" stroke="currentColor" stroke-width="3"><rect x="3" y="3" width="56" height="36" rx="8"/><path d="M22 45H40M27 14L38 21L27 28Z"/></svg><div id="title">Выберите фильм для показа</div><input hidden type="file" id="file" accept="video/*,.mkv,.avi,.m4v"><button class="primary" id="choose">Выбрать видео</button></article>
+<small id="status" role="status">Для начала подойдёт MP4 с H.264 и AAC</small><input type="range" min="0" max="1000" value="0" id="seek" aria-label="Перемотка"><nav><button data-c="left">−10 с</button><button class="primary" id="play" data-c="toggle">Пауза</button><button data-c="right">+10 с</button><button data-c="stop">Стоп</button></nav><input hidden type="file" id="apk" accept=".apk,application/vnd.android.package-archive"><button style="margin-top:16px;width:100%" id="sendApk">Отправить APK</button><small id="apkInfo" role="status">Один APK до 256 МБ. Установка подтверждается на проекторе.</small></section></main>
+<footer><span>Оставьте вкладку открытой. Стрелки, Enter и Esc управляют лаунчером, пробел — фильмом.</span><button id="exit">Отключить</button></footer></div>
+<script>
+const $=s=>document.getElementById(s);
+let token=sessionStorage.remote||'',file,film='',drag=false,mode='',busy=false;
+async function api(path,data={},id=''){
+ const r=await fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'X-Id':id},body:id?data:JSON.stringify(data)});
+ if(r.status===401){sessionStorage.clear();location.reload()}
+ if(!r.ok)throw Error(r.status);return r.json()
+}
+function clock(ms){return new Date(Math.max(0,ms||0)).toISOString().slice(11,19)}
+async function loop(){
+ $('pair').hidden=true;$('dashboard').hidden=false;
+ while(token){
+  try{
+   const data=await api('next'),{part,state:s,online}=data;
+   $('state').textContent=online?'●  Проектор подключён':'Ожидание проектора';
+   mode=s.mode;await syncCast(data);
+   $('sendApk').disabled=!data.capable||!!cast||busy||mode==='away'||mode==='receiving';
+   if(mode==='receiving')$('apkInfo').textContent='Передача APK…';
+   if(mode==='received')$('apkInfo').textContent='APK получен. Подтверди установку на проекторе.';
+   if(mode==='packageError')$('apkInfo').textContent='Ошибка. Нужен один подписанный APK.';$('vol').textContent='Звук  '+s.volume+'%';
+   $('status').textContent=({receiving:'Передача APK',received:'Файл на проекторе',packageError:'Ошибка APK',connecting:'Подключение экрана…',mirror:'Трансляция экрана',mirrorError:'Не удалось показать экран',home:'Главный экран',away:'Открыто другое приложение. Вернитесь в лаунчер.',loading:'Загружаем видео…',error:'Ошибка воспроизведения. Проверьте сеть или выберите MP4 (H.264 / AAC).',paused:'Пауза',playing:'Идёт показ',done:'Фильм закончился'})[mode]||'Подключение…';
+   if(s.duration>0)$('status').textContent+=' · '+clock(s.time)+' / '+clock(s.duration);
+   $('play').textContent=mode==='paused'?'Продолжить':'Пауза';
+   $('seek').disabled=!(s.duration>0);
+   if(!drag)$('seek').value=s.duration?1000*s.time/s.duration:0;
+   for(const b of document.querySelectorAll('main section:nth-child(2) [data-c]'))b.disabled=!['playing','paused','loading'].includes(mode);
+   if(part){
+    if(!file||film!==part.film){if(!busy)await api('cmd',{cmd:'stop'});else await new Promise(r=>setTimeout(r,40));continue}
+    await api('part',file.slice(part.start,part.start+part.len),part.id)
+   }
+  }catch(e){$('state').textContent='Восстанавливаем связь…';await new Promise(r=>setTimeout(r,800))}
+ }
+}
+$('pair').onsubmit=async e=>{e.preventDefault();try{token=sessionStorage.remote=(await api('pair',{pin:$('pin').value})).token;loop()}catch(e){$('error').textContent=e.message==='403'?'Неверный код':'Откройте «Пульт» заново на проекторе и введите новый код.'}};
+async function cmd(cmd,pos){try{await api('cmd',{cmd,pos})}catch{$('state').textContent='Команда не доставлена'}}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c));
+$('choose').onclick=()=>{$('file').value='';$('file').click()};
+$('sendApk').onclick=()=>{$('apk').value='';$('apk').click()};
+$('apk').onchange=async e=>{
+ const f=e.target.files[0];if(!f||busy)return;
+ if(!/[.]apk$/i.test(f.name)||f.size>268435456||!f.size){$('apkInfo').textContent='Выбери один APK до 256 МБ.';return}
+ busy=true;
+ try{film=(await api('cmd',{cmd:'package',size:f.size})).film;file=f;$('apkInfo').textContent='Отправляем '+f.name}
+ catch{$('apkInfo').textContent='Вернись в лаунчер 0.8 на проекторе.'}finally{busy=false}
+};
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f||busy)return;busy=true;try{film=(await api('cmd',{cmd:'movie',size:f.size})).film;file=f;$('title').textContent=f.name;$('choose').textContent='Другой фильм'}catch{$('title').textContent='Не удалось начать показ'}finally{busy=false}};
+$('seek').oninput=()=>drag=true;$('seek').onchange=e=>{drag=false;cmd('seek',e.target.value/1000)};
+$('exit').onclick=async()=>{if(cast)closeCast(null,false);await cmd('disconnect');sessionStorage.clear();location.reload()};
+document.onkeydown=e=>{if(!token||e.ctrlKey||e.altKey||e.metaKey)return;let c={ArrowRight:'right',ArrowLeft:'left',ArrowUp:'up',ArrowDown:'down',Enter:'ok',Escape:'back',m:'menu',M:'menu',ContextMenu:'menu',' ':'toggle'}[e.key];if(c){e.preventDefault();if(!e.repeat||c==='left'||c==='right')cmd(c)}};
+let cast=null;
+const hint='Выберите «Весь экран» и включите системный звук либо поделитесь вкладкой со звуком.';
+function closeCast(message,notify=true){
+ const s=cast;cast=null;
+ if(s){
+  clearTimeout(s.timer);
+  if(s.stream)s.stream.getTracks().forEach(t=>t.stop());
+  if(s.pc)s.pc.close();
+  if(notify&&s.sent)cmd('stop');
+ }
+ $('share').textContent='Показать экран';
+ $('share').classList.add('primary');
+ $('screenInfo').textContent=message||hint;
+ $('choose').disabled=false;
+}
+async function startCast(){
+ if(cast){closeCast();return}
+ if(!navigator.mediaDevices?.getDisplayMedia){$('screenInfo').textContent='Откройте пульт в Chrome или Edge на компьютере.';return}
+ const s=cast={};
+ $('share').textContent='Остановить показ';$('share').classList.remove('primary');
+ $('screenInfo').textContent='Выберите источник в окне браузера';$('choose').disabled=true;
+ try{
+  const stream=await navigator.mediaDevices.getDisplayMedia({
+   video:{width:{ideal:1280,max:1280},height:{ideal:720,max:720},frameRate:{ideal:24,max:24}},
+   audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},
+   systemAudio:'include',selfBrowserSurface:'exclude'
+  });
+  if(cast!==s){stream.getTracks().forEach(t=>t.stop());return}
+  s.stream=stream;
+  stream.getVideoTracks()[0].onended=()=>{if(cast===s)closeCast()};
+  const pc=s.pc=new RTCPeerConnection({iceServers:[]});
+  for(const t of stream.getTracks())pc.addTransceiver(t,{direction:'sendonly',streams:[stream]});
+  pc.onconnectionstatechange=()=>{
+   if(cast!==s)return;
+   if(pc.connectionState==='failed')closeCast('Нет связи с проектором. Проверьте домашнюю сеть.');
+  };
+  $('screenInfo').textContent='Соединяемся с проектором…';
+  s.timer=setTimeout(()=>{if(cast===s)closeCast('Проектор не ответил. Вернитесь в лаунчер и повторите показ.')},28000);
+  await pc.setLocalDescription(await pc.createOffer());
+  if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+   pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()};setTimeout(resolve,3000)
+  });
+  if(cast!==s)return;
+  s.sent=true;
+  s.key=(await api('cmd',{cmd:'mirror',sdp:pc.localDescription.sdp})).key;
+ }catch(e){if(cast===s)closeCast(e.name==='NotAllowedError'?'Показ отменён или нет разрешения браузера.':'Не удалось начать показ. Проверьте соединение и источник.')}
+}
+async function syncCast(data){
+ const s=cast;
+ $('share').disabled=!s&&(!data.online||!data.screen||mode==='away');
+ if(!s){
+  if(!data.screen)$('screenInfo').textContent='Для показа экрана обновите лаунчер до 0.7.';
+  else if(mode==='away')$('screenInfo').textContent='Вернитесь на главный экран проектора.';
+  else if($('screenInfo').textContent.startsWith('Вернитесь')||$('screenInfo').textContent.startsWith('Для показа'))$('screenInfo').textContent=hint;
+  return
+ }
+ if(!s.key)return;
+ if(mode==='connecting')s.connecting=true;
+ if(!data.online||data.mirror!==s.key||mode==='away'||(s.live&&mode!=='mirror')){closeCast('Показ завершён.',false);return}
+ if(data.answer&&!s.answered){
+  s.answered=true;
+  try{await s.pc.setRemoteDescription({type:'answer',sdp:data.answer})}
+  catch{if(s===cast)closeCast('Проектор не принял формат видео.');return}
+ }
+ if(cast!==s)return;
+ if(mode==='mirrorError'&&(s.answered||s.connecting)){closeCast('Ошибка приёма видео на проекторе.');return}
+ if(mode==='mirror'&&s.answered){
+  s.live=true;clearTimeout(s.timer);
+  const audio=s.stream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted);
+  $('screenInfo').textContent=audio?'Идёт показ • Звук включён':'Показ без звука. Остановите показ и включите звук при выборе экрана.';
+ }
+}
+$('share').onclick=startCast;
+if(typeof window!=='undefined')window.addEventListener('pagehide',()=>{if(cast)closeCast()});
+
+if(token)loop();
+</script></html>
+

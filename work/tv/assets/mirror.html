@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob: mediastream:">
+<style>body{margin:0;background:#090810;color:#ddd3ff;font:4vw sans-serif;overflow:hidden}video,div{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}div{display:grid;place-items:center}</style>
+<video autoplay playsinline></video><div>Подключаем экран…</div>
+<script>
+let pc,stream;
+const video=document.querySelector('video');
+async function receive(sdp){
+ try{
+  pc=new RTCPeerConnection({iceServers:[]});
+  stream=new MediaStream();
+  video.srcObject=stream;
+  video.onplaying=()=>{document.querySelector('div').style.display='none';TV.playing()};
+  pc.ontrack=e=>{stream.addTrack(e.track);e.track.onended=()=>TV.ended();video.play().catch(e=>{if(e.name==='NotAllowedError')TV.failed()})};
+  pc.oniceconnectionstatechange=()=>{
+   if(pc.iceConnectionState==='failed')TV.failed();
+   if(pc.iceConnectionState==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')TV.ended()},5000);
+  };
+  await pc.setRemoteDescription({type:'offer',sdp});
+  await pc.setLocalDescription(await pc.createAnswer());
+  if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+   pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()};setTimeout(resolve,3000)
+  });
+  TV.answer(pc.localDescription.sdp);
+ }catch(e){TV.failed()}
+}
+</script>

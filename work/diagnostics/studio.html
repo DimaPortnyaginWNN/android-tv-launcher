@@ -1,0 +1,231 @@
+<style>
+body{--paper:#17161d;--card:#25232d;--ink:#f4f0ff;--muted:#c5bfd3;--chip:#393544;--accent:#d2bcff;--on:#342054;background:var(--paper);color:var(--ink);padding:16px;max-width:1520px;font:14px Roboto,'Segoe UI',sans-serif;color-scheme:dark}
+body.light{--paper:#faf8ff;--card:#f0edf7;--ink:#231f2b;--muted:#60596b;--chip:#e4dfef;--accent:#665099;--on:white;color-scheme:light}
+header{margin-bottom:20px}section,form{padding:20px;background:var(--card);border-radius:24px}form{margin-top:7vh}button,input,select,#pad{background:var(--chip);color:inherit}button,select{padding:11px 16px}button:hover,select:hover{background:color-mix(in srgb,var(--chip),var(--accent) 23%)}small,p,footer,#state,#exit,#error{color:var(--muted)}b{color:var(--accent)}article{color:white}#pad .primary{color:#321b57}
+.primary,#tabs button.on{background:var(--accent);color:var(--on)}#tabs,.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px;align-items:center}#tabs{justify-content:flex-start}#tabs button{flex:none}
+#editor{display:grid;grid-template-columns:1.28fr 1fr;gap:14px;align-items:start}#view{position:sticky;top:8px}#glass{aspect-ratio:16/9;display:grid;place-items:center;background:#101016;border-radius:16px;overflow:hidden;color:#ddd5f3;margin-bottom:12px}#glass img{width:100%;display:block}#glass img[src]+span{display:none}
+#studio h2{font-size:18px;margin:0 0 12px}#studio label{display:grid;gap:6px;color:var(--muted);font-size:13px}select{font:14px inherit;font-family:inherit;font-size:14px;border:none;border-radius:13px;width:100%;min-width:0;color:var(--ink)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}#note,#feedback{display:block;min-height:22px;margin-bottom:12px;overflow-wrap:anywhere}#studio button{transition:background .16s}#release{overflow-wrap:anywhere}#studio .bar:last-child{margin-bottom:0}#tiles{margin:12px 0}#studio select:disabled{opacity:.6}
+@media(max-width:850px){#editor{grid-template-columns:1fr}#view{position:static}#glass{max-width:520px;margin-inline:auto}body{padding:10px}#tabs button{padding-inline:10px}}
+
+#editor{grid-template-columns:minmax(0,1fr) 254px;gap:18px}#prefs{padding:15px}#prefs .fields{gap:9px}#prefs select{padding:10px 6px;font-size:13px}
+#glass{position:relative;max-width:none;isolation:isolate}#glass.drop{outline:3px dashed var(--accent)}
+#surface,#handle{position:absolute;inset:0;width:100%;height:100%;touch-action:none;opacity:.48}#handle{border:2px solid #e8dbff;box-shadow:0 0 0 1px #311b61;border-radius:4px;pointer-events:none;opacity:1}#handle:before,#handle:after{content:'';position:absolute;background:white;border:1px solid #845bd9;width:6px;height:6px}#handle:before{left:-5px;top:-5px}#handle:after{bottom:-5px;right:-5px}
+#glass.vline:before,#glass.hline:after{position:absolute;content:'';background:#ff89c7;pointer-events:none}#glass.vline:before{left:50%;width:1px;height:100%}#glass.hline:after{top:50%;width:100%;height:1px}
+#rack{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 3px 16px}#rack button{background-size:cover;background-position:center;aspect-ratio:2.2;border-radius:14px;color:#fff;text-align:left;display:flex;align-items:end;padding:9px 12px;font-weight:600}#rack .chosen{outline:3px solid var(--accent);outline-offset:2px}
+#maskTools input{width:125px;padding:0;accent-color:var(--accent)}#tip13{display:block;margin-bottom:12px}#tools13 button{font-size:13px;padding:9px 13px}#studio .bar{margin-bottom:10px}#feedback:empty{display:none}
+@media(max-width:740px){#editor{grid-template-columns:1fr}#view{position:static}#rack button{font-size:12px}}
+</style>
+<div id="studio">
+<nav id="tabs"><button class="on">Оформление</button><button>Пульт и видео</button><button>Обновления</button></nav>
+<small role="status" id="feedback"></small>
+<div id="editor">
+<div id="view"><div id="tools13" hidden>
+<div class="bar"><button id="pixel13">Pixel Expressive</button><button id="anchor13">Сброс позиции</button><button id="paint13">Кисть глубины</button><button id="menu13">☰ Меню</button></div>
+<div class="bar" id="maskTools" hidden>Кисть<input type="range" min="6" max="220" value="60" aria-label="Размер кисти" id="radius13"><button id="maskUndo">Убрать штрих</button><button id="maskClear">Очистить маску</button><small id="count13"></small></div>
+<small id="tip13">Тяни часы и плитки. Нажми на фон для выбора обоев или перетащи сюда фотографию.</small></div><div id="glass"><img hidden alt="Главный экран проектора" id="shot"><span>Ждём главный экран…</span><canvas id="surface" width="1536" height="864"></canvas><div id="handle" hidden></div></div>
+<small id="note">Загрузка настроек…</small>
+<div class="bar"><button id="saveStyle" class="primary">Сохранить</button><button id="undoStyle">Отменить</button><button id="photoPick" class="primary">＋ Свои обои</button></div>
+<div class="bar"><label style="display:flex;align-items:center;font-size:14px"><input type="checkbox" checked id="autoCut" style="accent-color:var(--accent);width:18px;height:18px">Автоглубина при загрузке</label><small id="depthInfo"></small></div>
+<div id="depthAdjust" hidden><label style="display:flex;align-items:center">Передний план<input aria-label="Передний план" id="amount14" style="flex:1;padding:0;accent-color:var(--accent)" type="range" min="0" max="95" step="1"><output id="amountValue"></output></label></div>
+<div id="rack"></div><section><h2>Избранное</h2><label>Приложение<select id="tiles"></select></label>
+<div class="bar"><button id="earlier" aria-label="На место влево">←</button><button id="later" aria-label="На место вправо">→</button><button id="iconPick">Своя плитка</button><button id="resetTile">Вернуть значок</button></div>
+<small>Оформление видно сразу. Сохрани его перед загрузкой картинок. Обои и плитки заменяются сразу после выбора файла.</small></section></div>
+<section id="prefs"><div id="panel13" hidden><h2>Слои</h2><div class="fields" id="details13"></div></div></section></div>
+<section id="upgrades" hidden><h2>Обновление лаунчера</h2><p>Проектор проверяет GitHub Releases и сервер на ПК. Новые сборки из файла публикуются только в локальной сети.</p><a style="color:var(--accent)" href="https://github.com/DimaPortnyaginWNN/android-tv-launcher/releases/latest" target="_blank" rel="noreferrer">Открыть GitHub Releases ↗</a><p id="release"></p><div class="bar"><button class="primary" id="pushUpdate">Предложить установку</button><button id="publish">Опубликовать APK…</button></div><small>Выбери новую сборку GugelGPT TV из папки outputs. Перед публикацией проверим подпись, пакет и номер версии. Установку нужно подтвердить на проекторе.</small></section>
+<input type="file" id="binary" accept=".apk" hidden><input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden></div>
+<script>
+(()=>{
+const dash=$('dashboard'), watch=document.createElement('div'),footer=dash.querySelector('footer');
+watch.append($('mirror'),dash.querySelector('main'));dash.prepend($('studio'));$('studio').append(watch);watch.hidden=true;
+document.title='GugelGPT TV · Студия';$('pair').querySelector('h1').textContent='Студия GugelGPT TV';$('pair').querySelector('p').textContent='Открой ☰ → Пульт на проекторе и введи шесть цифр с экрана. Если пульт уже подключён в Devices, сначала отключи его там.';
+let tab=0,active=true,st=null,stamp=0,last=0,freeze=0,paired,upload=false,preview='',pkg='',pins='',sending=Promise.resolve();
+const say=s=>$('feedback').textContent=s;
+const buttons=[...$('tabs').children];
+buttons.forEach((b,i)=>b.onclick=()=>{tab=i;buttons.forEach(x=>x.classList.toggle('on',x===b));[$('editor'),watch,$('upgrades')].forEach((el,j)=>el.hidden=j!==i);last=0});
+const key=document.onkeydown;document.onkeydown=e=>{if(tab===1&&!e.target.matches('input,select,button'))key?.(e)};
+const origins=['http://127.0.0.1:8765','http://localhost:8765','http://127.0.0.1:8766'];
+function report(){if(parent!==window)for(const o of origins)if(document.referrer.startsWith(o+'/'))parent.postMessage({paired:!!token},o)}
+addEventListener('message',e=>{if(e.source!==parent||!origins.includes(e.origin))return;active=e.data.active!==false;document.body.classList.toggle('light',e.data.theme==='light');parent.postMessage({paired:!!token},e.origin)});
+function command(o){
+ freeze=Date.now()+1400;say('Отправляю…');
+ sending=sending.then(()=>api('studio/control',o)).then(()=>{last=0;updateFrame();say('')}).catch(()=>say('Команда не дошла. Проверь подключение.'))
+}
+const names=['Часы','Размер','Положение','Формат','Дата','Ряды','Плиток в ряду','Выравнивание','Высота ряда','Интервал','Значки','Обои','Цвета'];
+const opts=['Тонкие|Жирные|Моно|Аналоговые|Скрыть|Pixel Expressive|Pixel в строку','Малые|Средние|Крупные','Слева|По центру|Справа','24 часа|12 часов','Показать|Скрыть','Один|Два','6|5|4|3','По центру|Слева|Справа','Ниже|Посередине|Выше','Обычный|Плотный|Широкий','По обоям|Фирменные|Android TV','Сумерки|Озеро|Пески|Свои','Постоянные|По обоям'];
+const fields=[];
+for(const [title,indices] of [['Фон и палитра',[11,12]],['Часы и дата',[0,1,2,3,4]],['Расположение плиток',[5,6,7,8,9,10]]]){
+ const group=document.createElement('div');group.className='fields';const h=document.createElement('h2');h.textContent=title;$('prefs').append(h,group);
+ for(const index of indices){const l=document.createElement('label'),s=document.createElement('select');l.append(names[index],s);group.append(l);fields[index]=s;s.disabled=true;
+ opts[index].split('|').forEach((v,i)=>s.add(new Option(v,i)));s.onchange=()=>command({op:'style',index,value:+s.value})}
+}
+const tiles=$('tiles');
+function lock(){
+ const off=!st?.ready||st.busy||upload,idx=tiles.selectedIndex;
+ fields.forEach(s=>s.disabled=off);
+ for(const k of ['saveStyle','undoStyle'])$(k).disabled=off||!st?.dirty;
+ $('earlier').disabled=off||idx<=0;$('later').disabled=off||idx<0||idx>=tiles.length-1;
+ $('photoPick').disabled=off||st?.dirty;$('iconPick').disabled=$('photoPick').disabled||idx<0;
+ $('resetTile').disabled=$('iconPick').disabled||!st?.pins[idx]?.[2];$('pushUpdate').disabled=off||st?.dirty
+}
+tiles.onchange=lock;lock();
+$('saveStyle').onclick=()=>command({op:'save'});$('undoStyle').onclick=()=>command({op:'undo'});
+$('resetTile').onclick=()=>command({op:'resetIcon',pkg:tiles.value});
+$('pushUpdate').onclick=()=>command({op:'update'});
+for(const [id,d] of [['earlier',-1],['later',1]])$(id).onclick=()=>command({op:'move',pkg:tiles.value,value:tiles.selectedIndex+d});
+async function post(path,body,headers={}){
+ const r=await fetch('/studio/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,...headers},body});if(!r.ok)throw Error(r.status);return r
+}
+async function run(fn){
+ upload=true;lock();$('publish').disabled=true;
+ try{await fn()}catch(e){say({'409':'Нужна более новая версия или завершение текущего действия.','422':'Проверь пакет и подпись сборки.','413':'Файл слишком большой.'}[e.message]||'Не удалось передать файл. Проверь формат и соединение.')}
+ finally{upload=false;lock();$('publish').disabled=false}
+}
+$('publish').onclick=()=>$('binary').click();
+$('binary').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run(async()=>{say('Проверяю APK…');if(f.size>67108864)throw Error('413');await post('publish',f);say('Обновление опубликовано. Можно предложить установку.')})};
+for(const [id,icon] of [['iconPick',true],['photoPick',false]])$(id).onclick=()=>{pkg=icon?tiles.value:'';$('picture').click()};
+$('picture').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run(async()=>{
+ say('Готовлю картинку…');const im=await createImageBitmap(f),c=document.createElement('canvas'),x=c.getContext('2d'),w=c.width=pkg?648:1536,h=c.height=pkg?366:864;
+ const fit=pkg&&im.width/im.height<1.45,scale=fit?.74*Math.min(w/im.width,h/im.height):Math.max(w/im.width,h/im.height);
+ x.fillStyle='#24232d';x.fillRect(0,0,w,h);x.drawImage(im,(w-im.width*scale)/2,(h-im.height*scale)/2,im.width*scale,im.height*scale);im.close();
+ const blob=await new Promise(r=>c.toBlob(r,pkg?'image/png':'image/jpeg',.94));const auto=!pkg&&$('autoCut').checked&&st?.canvas?.autoDepth!==undefined;
+ say(auto?'Выделяю передний план на компьютере…':'Отправляю изображение…');
+ const result=await (await post('art',blob,{'X-Package':pkg,'X-Depth':auto?'1':'0'})).json();
+ say(result.depth?'Обои и карта глубины отправлены.':auto?'Не удалось выделить объект. Обои отправлены без глубины.':'Картинка отправлена.');last=0
+ })};
+const glass=$('glass'), board=$('surface'), brush=board.getContext('2d'),handle=$('handle'),rack=$('rack');
+let gesture=null,paintMode=false,hover=null,wallLoaded=false,previewWait=0,framePending=false;
+const canvasOp=(field,value,extra={})=>command({op:'canvas',field,value,...extra});
+const options={quick:['Быстрый доступ','По кнопке ☰','Всегда','Скрыт'],heading:['Заголовок доступа','Виден','Скрыт'],labels:['Подписи кнопок','Видны','Скрыты'],brand:['GugelGPT TV','Виден','Скрыт'],favorites:['«Избранное»','Видно','Скрыто'],depth:['Глубина','Включена','Выключена']};
+for(const [field,[title,...values]] of Object.entries(options)){
+ const l=document.createElement('label'),s=document.createElement('select');l.append(title,s);$('details13').append(l);s.id='set-'+field;
+ values.forEach((v,i)=>s.add(new Option(v,i)));s.onchange=()=>canvasOp(field,+s.value)
+}
+function hit(x,y){
+ if(!st?.canvas||!st.ready||!stamp)return null;
+ const matches=([a,b,w,h])=>x>=a&&x<=a+w&&y>=b&&y<=b+h;
+ const tile=st.canvas.cards.find(matches);
+ if(tile)return tile;
+ const clock=st.canvas.clock;
+ return clock[3]&&matches(clock)?clock:null
+}
+function outline(box){
+ handle.hidden=!box;if(!box)return;
+ const [x,y,w,h]=box;Object.assign(handle.style,{left:x/15.36+'%',top:y/8.64+'%',width:w/15.36+'%',height:h/8.64+'%'})
+}
+function xy(e){
+ const b=board.getBoundingClientRect();return [Math.max(0,Math.min(1536,Math.round((e.clientX-b.left)*1536/b.width))),Math.max(0,Math.min(864,Math.round((e.clientY-b.top)*864/b.height)))]
+}
+function walls(){
+ if(wallLoaded||!st?.canvas)return;wallLoaded=true;
+ for(let i=0;i<3;i++){
+  const b=document.createElement('button');b.title=fields[11].options[i].text;b.textContent=b.title;
+  b.onclick=()=>command({op:'style',index:11,value:i});rack.append(b);
+  post('wall'+i,'').then(r=>r.blob()).then(blob=>{b.style.backgroundImage='linear-gradient(transparent 25%,#0b0918c9),url('+URL.createObjectURL(blob)+')'}).catch(()=>{})
+ }
+}
+$('amount14').oninput=e=>$('amountValue').textContent=e.target.value+'%';
+$('amount14').onchange=e=>canvasOp('amount',+e.target.value);
+function syncBoard(){
+ const s=st?.canvas,capable=s?.autoDepth!==undefined;
+ $('autoCut').disabled=!capable||upload;
+ $('depthInfo').textContent=st?.dirty?'Перед загрузкой сохрани или отмени правки.':!st?'':!capable?'Обнови проектор до 0.14.':!st.ready?'Открой главный экран.':s.depth?'Включи «Глубина» в слоях.':s.autoDepth?'Карта глубины активна.':'Загрузи фото для расчёта глубины.';
+ $('depthAdjust').hidden=!s?.autoDepth||!!s.depth;
+ $('amount14').disabled=!st?.ready||upload;
+ if(s?.autoDepth&&Date.now()>freeze&&!$('amount14').matches(':active')){
+  $('amount14').value=s.amount;$('amountValue').textContent=s.amount+'%';
+ }
+ walls();const disabled=!st?.canvas||!st.ready||st.busy||upload;
+ $('tools13').hidden=!st?.canvas;$('panel13').hidden=!st?.canvas;
+ fields[0].options[5].disabled=fields[0].options[6].disabled=!st?.canvas;
+ board.style.pointerEvents=disabled?'none':'auto';
+ if(disabled){outline(null);return}
+ for(const k in options)if(Date.now()>freeze)$('set-'+k).value=st.canvas[k];
+ [...rack.children].forEach((el,i)=>el.classList.toggle('chosen',st.bg===i));
+ $('count13').textContent=st.canvas.strokes+' / 100';
+ $('maskUndo').disabled=$('maskClear').disabled=!st.canvas.strokes;
+ if(!gesture&&Date.now()>previewWait)brush.clearRect(0,0,1536,864);
+}
+$('anchor13').onclick=()=>canvasOp('anchor',0);
+$('menu13').onclick=()=>cmd('menu');
+$('pixel13').onclick=()=>command({op:'style',index:0,value:5});
+$('maskUndo').onclick=()=>canvasOp('brush',-1,{bg:st.bg});
+$('maskClear').onclick=()=>canvasOp('brush',0,{bg:st.bg});
+$('paint13').onclick=()=>{
+ paintMode=!paintMode;$('paint13').classList.toggle('primary',paintMode);$('maskTools').hidden=!paintMode;outline(null);
+ $('tip13').textContent=paintMode?'Закрась часть обоев перед цифрами. Маска остаётся на месте, когда ты двигаешь часы.':'Тяни часы и плитки. Нажми на фон для выбора обоев или перетащи сюда фотографию.';
+};
+function ink(x,y){
+ const pts=gesture.pts,w=gesture.size;if(pts.length>=480)return;
+ brush.lineWidth=w;brush.lineCap='round';brush.strokeStyle='#e3cbff';brush.fillStyle='#e3cbff';brush.beginPath();
+ if(pts.length){const a=pts.at(-2),b=pts.at(-1);if(Math.hypot(x-a,y-b)<4)return;brush.moveTo(a,b);brush.lineTo(x,y);brush.stroke()}
+ else{brush.arc(x,y,w/2,0,Math.PI*2);brush.fill()}
+ pts.push(x,y)
+}
+function moveTo(x,y,end){
+ const g=gesture,[a,b,w,h]=g.box;
+ let cx=Math.round(a+w/2+x-g.x),cy=Math.round(b+h/2+y-g.y);
+ if(Math.abs(cx-768)<12)cx=768;if(Math.abs(cy-432)<12)cy=432;
+ cx=Math.round(Math.max(16+w/2,Math.min(1520-w/2,cx)));cy=Math.round(Math.max(12+h/2,Math.min(852-h/2,cy)));
+ outline([cx-w/2,cy-h/2,w,h]);
+ glass.classList.toggle('vline',!end&&cx===768);glass.classList.toggle('hline',!end&&cy===432);
+ if(end||Date.now()-g.last>135){g.last=Date.now();canvasOp('position',0,{x:cx,y:cy})}
+}
+board.onpointerdown=e=>{
+ if(e.button!==0||gesture||!stamp||!st?.ready)return;
+ const [x,y]=xy(e),box=hit(x,y);board.setPointerCapture(e.pointerId);
+ gesture={x,y,box,last:0,pts:[],size:+$('radius13').value,paint:paintMode,bg:st.bg};
+ if(paintMode){ink(x,y);return}
+ if(box?.length===5){tiles.selectedIndex=box[4];lock()}
+ outline(box)
+};
+board.onpointermove=e=>{
+ const [x,y]=xy(e),g=gesture;
+ if(!g){const b=paintMode?null:hit(x,y);outline(b);board.style.cursor=paintMode?'crosshair':b?'grab':'pointer';return}
+ if(g.paint)return ink(x,y);
+ if(!g.box||Math.hypot(g.x-x,g.y-y)<3)return;
+ board.style.cursor='grabbing';if(g.box.length===4)moveTo(x,y,false);else outline(hit(x,y))
+};
+board.onpointerleave=()=>{if(!gesture)outline(null)};
+board.onpointerup=e=>{
+ const g=gesture;if(!g)return;const [x,y]=xy(e),dest=hit(x,y);
+ if(g.paint){previewWait=Date.now()+950;canvasOp('brush',g.size,{pts:g.pts,bg:g.bg})}
+ else if(g.box?.length===4&&Math.hypot(g.x-x,g.y-y)>=3)moveTo(x,y,true);
+ else if(g.box?.length===5&&dest?.length===5&&dest[4]!==g.box[4])command({op:'move',pkg:tiles.value,value:dest[4]});
+ else if(!g.box&&Math.hypot(g.x-x,g.y-y)<6)$('photoPick').click();
+ gesture=null;outline(null);glass.classList.remove('vline','hline')
+};
+board.onpointercancel=()=>{gesture=null;outline(null);glass.classList.remove('vline','hline')};
+glass.ondragover=e=>{e.preventDefault();glass.classList.add('drop')};
+glass.ondragleave=()=>glass.classList.remove('drop');
+glass.ondrop=e=>{
+ e.preventDefault();glass.classList.remove('drop');
+ if($('photoPick').disabled){say('Сначала сохрани или отмени изменения.');return}
+ const f=e.dataTransfer.files[0];if(!f?.type.startsWith('image/'))return;
+ pkg='';$('picture').onchange({target:{files:[f]}})
+};
+function updateFrame(){
+ if(!st?.ready||tab!==0||framePending||st.busy||!active)return;
+ framePending=true;last=Date.now();api('studio/control',{op:'frame'}).catch(()=>{}).finally(()=>framePending=false)
+}
+
+async function refresh(){
+ if(paired!==!!token){paired=!!token;report()}
+ if(token&&active&&!document.hidden)try{
+ const data=await api('studio/status');st=data.state;
+ $('release').textContent='На проекторе '+(st?.version||'—')+'  ·  Доступно на ПК: '+data.release.name;
+ $('note').textContent=st&&!st.canvas?'Для перемещения мышью обнови лаунчер до 0.13 на вкладке «Обновления».':st?(st.ready?(st.dirty?'Предпросмотр · изменения не сохранены':st.message||'Главный экран · '+st.version):'Вернись на главный экран проектора'):'Ждём настройки. Нужен лаунчер 0.12 или новее.';
+ if(st){
+ fields[11].options[3].disabled=!st.photo;
+ if(Date.now()>freeze)[...st.v,st.bg,+st.auto].forEach((v,i)=>fields[i].value=v);
+ if(pins!==JSON.stringify(st.pins)){pins=JSON.stringify(st.pins);const selected=tiles.value;tiles.replaceChildren();st.pins.forEach(([p,t],i)=>tiles.add(new Option((i+1)+' · '+t,p,false,p===selected)))}
+ if(tab===0&&st.ready&&!st.busy){
+ if(data.stamp&&stamp!==data.stamp){const image=await (await post('image','')).blob();if(preview)URL.revokeObjectURL(preview);$('shot').src=preview=URL.createObjectURL(image);$('shot').hidden=false;stamp=data.stamp}
+ if(Date.now()-last>1100)updateFrame()
+ }}
+ if(!st?.ready){$('shot').removeAttribute('src');$('shot').hidden=true;stamp=0}lock();syncBoard()
+ }catch{st=null;lock();syncBoard();stamp=0;$('shot').hidden=true;$('note').textContent='Нет связи с проектором';$('shot').removeAttribute('src')}
+ setTimeout(refresh,gesture?155:active&&tab===0?430:1100)
+}
+refresh()
+})();
+</script>
