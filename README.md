@@ -35,6 +35,11 @@ node work/diagnostics/update.cjs --remote
 
 Для нового релиза увеличь versionCode и versionName, собери проект и приложи к стабильному GitHub Release подписанный APK из outputs и work/diagnostics/release.json. Имя APK должно совпадать с полем name. Не публикуй всю рабочую папку. Для локальной проверки публикации APK задай ANDROID_BUILD_TOOLS и добавь java.exe в PATH.
 
+## Авторы
+
+- [Дима](https://github.com/DimaPortnyaginWNN) — идея проекта, дизайн и тестирование на проекторе.
+- Астра (OpenAI Codex) — ИИ-соавтор. Разработка лаунчера, браузерного редактора и системы обновлений.
+
 ## Компоненты
 
 - [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2), [экспорт ONNX](https://github.com/fabio-sim/Depth-Anything-ONNX/releases/tag/v2.0.0). Расчёт карты глубины выполняется на ПК.
