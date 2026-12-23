@@ -37,7 +37,7 @@ try{
  assert(payload.subarray(photo.length,-4).equals(fs.readFileSync(__dirname+'/../tv/assets/bg0.depth')));
  console.log('Depth map and original JPEG verified');
  assert.equal((await pc('studio/publish',buf)).status,422);
- assert.equal((await pc('studio/publish',fs.readFileSync(__dirname+'/../../outputs/GugelGPT-TV-1.1.1.apk'))).status,409);
+ assert.equal((await pc('studio/publish',fs.readFileSync(__dirname+'/../../outputs/GugelGPT-TV-1.1.2.apk'))).status,409);
  console.log('OK: editor, PIN, commands, preview, icons, invalid and stale APK');process.exit(0)
 }catch(e){console.error(e);process.exit(1)}
 });

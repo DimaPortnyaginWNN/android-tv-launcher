@@ -18,7 +18,7 @@ final class ClockColors {
  static float ratio(float a,float b){return (Math.max(a,b)+.05f)/(Math.min(a,b)+.05f);}
  private final int[] bases=new int[2];
  private final float[] samples=new float[W*H];
- private final int[] result=new int[5];
+ private final int[] result=new int[10];
  ClockColors(int[] raw){
   // Accumulate real image colours in hue sectors. Avoid near-black noise.
   double[][] bins=new double[24][4];int count=0;
@@ -66,6 +66,15 @@ final class ClockColors {
   }
   return mix(color,end,up);
  }
+ // Keep Pixel digits luminous. Only the shadow follows the local brightness.
+ private static int pastel(int base,float amount){
+  int hi=Math.max(base>>16&255,Math.max(base>>8&255,base&255));
+  int lo=Math.min(base>>16&255,Math.min(base>>8&255,base&255));
+  if(hi-lo<12)return mix(0xffcccccc,0xffffffff,amount);
+  int full=0xff000000;
+  for(int i=0;i<=16;i+=8)full|=(((base>>i&255)-lo)*255/(hi-lo))<<i;
+  return mix(full,0xffffffff,amount);
+ }
  private float median(int[] pixels,byte[] depth,int limit,float x,float y,float w,float h){
   int n=0;
   for(int j=Math.max(0,(int)(y/12));j<Math.min(H,(y+h)/12);j++)
@@ -85,6 +94,18 @@ final class ClockColors {
   result[2]=tone(bases[1],bg,.27f,3.5f);
   result[3]=tone(bases[1],bg,.61f,3.8f);
   result[4]=tone(bases[0],date,.78f,4.5f);
+  int red=bases[0]>>16&255,green=bases[0]>>8&255,blue=bases[0]&255;
+  if(blue>red+10&&blue>=green-6){
+   result[5]=result[8]=0xfff0f4f9;
+   result[6]=0xffd3e3fd;
+   result[7]=0xffc2e7ff;
+  }else{
+   result[5]=pastel(bases[0],.92f);
+   result[6]=pastel(bases[0],.70f);
+   result[7]=pastel(bases[1],.68f);
+   result[8]=pastel(bases[1],.89f);
+  }
+  result[9]=(Math.round(128+117*Math.min(1,bg*2.6f))<<24)|0x121a37;
   return result;
  }
 }

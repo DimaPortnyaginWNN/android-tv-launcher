@@ -363,7 +363,7 @@ public class Home extends Activity {
   final ClockSample[] samples={new ClockSample(),new ClockSample()};
   final class ClockSample {
    final int[] pixels=new int[ClockColors.W*ClockColors.H];
-   final int[] tones=new int[5],previous=new int[5],animated=new int[5];
+   final int[] tones=new int[10],previous=new int[10],animated=new int[10];
    int generation=-1,amount=-1;
    float left,top,width,height,dateWidth,zoom;
    ClockColors colors;
@@ -373,7 +373,7 @@ public class Home extends Activity {
     float cover=Math.max(getWidth()/1536f,getHeight()/864f)*1.004f/scale;
     boolean changed=generation!=image.getGenerationId()||cover!=zoom;
     if(changed){
-     if(ready)System.arraycopy(tones,0,previous,0,5);
+     if(ready)System.arraycopy(tones,0,previous,0,tones.length);
      zoom=cover;generation=image.getGenerationId();
      Bitmap small=Bitmap.createBitmap(ClockColors.W,ClockColors.H,Bitmap.Config.ARGB_8888);
      Canvas thumb=new Canvas(small);
@@ -391,12 +391,12 @@ public class Home extends Activity {
      left=x;top=y;width=w;height=h;dateWidth=dw;amount=effective;
      int[] picked=colors.pick(pixels,depth==null?null:depth.map,effective,
       768+(x-768)/cover,432+(y-432)/cover,w/cover,h/cover,dw/cover,432+(bottom-432)/cover);
-     System.arraycopy(picked,0,tones,0,5);
-     if(!ready||fade>=1||old==bg)System.arraycopy(tones,0,previous,0,5);
+     System.arraycopy(picked,0,tones,0,tones.length);
+     if(!ready||fade>=1||old==bg)System.arraycopy(tones,0,previous,0,tones.length);
      ready=true;
     }
     if(fade>=1||old==bg)return tones;
-    for(int i=0;i<5;i++)animated[i]=ClockColors.mix(previous[i],tones[i],fade);
+    for(int i=0;i<9;i++)animated[i]=ClockColors.mix(previous[i],tones[i],fade); animated[9]=tones[9];
     return animated;
    }
   }
@@ -442,20 +442,23 @@ public class Home extends Activity {
     float[] hsv=new float[3];Color.colorToHSV(a[0],hsv);
     float hue=hsv[0];Rect ink=new Rect();p.getTextBounds("0",0,1,ink);
     float base=cy-ink.exactCenterY();
+    int offset=adaptive==null?0:5;
+    if(adaptive!=null)p.setShadowLayer(size*.052f,0,size*.018f,adaptive[9]);
     int[] shades=adaptive!=null?adaptive:new int[]{a[2],a[0],Color.HSVToColor(new float[]{(hue+45)%360,.37f,1}),Color.HSVToColor(new float[]{(hue+320)%360,.42f,1})};
     if(stack){
      for(int j=0;j<2;j++){String line=j==0?hh:mm;
       for(int i=0;i<line.length();i++){
-       p.setColor(shades[j*2+i]);c.drawText(line.substring(i,i+1),x+(i-(line.length()-1)*.5f)*cell,base+(j-.5f)*size*.756f,p);
+       p.setColor(shades[offset+j*2+i]);c.drawText(line.substring(i,i+1),x+(i-(line.length()-1)*.5f)*cell,base+(j-.5f)*size*.756f,p);
       }
      }
     }else{
      float left=x-tw/2;p.setTextAlign(Paint.Align.LEFT);
-     for(int i=0;i<digits.length();i++){String s=digits.substring(i,i+1);p.setColor(adaptive!=null&&digits.charAt(i)==':'?adaptive[0]:shades[(adaptive!=null&&i>digits.indexOf(':')?i-1:i)%4]);c.drawText(s,left,base,p);left+=p.measureText(s);}
+     for(int i=0;i<digits.length();i++){String s=digits.substring(i,i+1);p.setColor(adaptive!=null&&digits.charAt(i)==':'?adaptive[5]:shades[offset+(adaptive!=null&&i>digits.indexOf(':')?i-1:i)%4]);c.drawText(s,left,base,p);left+=p.measureText(s);}
     }
    }else if(v[0]!=4){
     p.setColor(adaptive==null?a[2]:adaptive[0]);c.drawText(digits,x,cy-(p.descent()+p.ascent())/2,p);
    }
+   if(pixel&&adaptive!=null)p.setShadowLayer(7,0,2,ClockColors.light(adaptive[4])<.18f?0x44ffffff:0x77000000);
    if(v[4]==0)text(c,label,x,design.clock.bottom-23,30,adaptive==null?a[2]:adaptive[4],1,true);
    p.clearShadowLayer();
    if(depth!=null&&level>0)depth.apply(c,level,Math.max(getWidth()/1536f,getHeight()/864f)*1.004f,Math.min(getWidth()/1536f,getHeight()/864f));
