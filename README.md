@@ -1,5 +1,9 @@
 # GugelGPT TV
-[![GugelGPT TV](preview.gif)](gugelgpt_tv_ad_v2.mp4)
+[![GugelGPT TV](![Uploading preview.gif…]())](gugelgpt_tv_ad_v2.mp4
+
+Uploading Promo.mp4…
+
+)
 
 ▶ Нажмите на превью, чтобы открыть полный ролик со звуком.
 
