@@ -1,5 +1,5 @@
 # GugelGPT TV
-
+[Демонстрация GugelGPT TV](https://github.com/DimaPortnyaginWNN/android-tv-launcher/blob/main/Promo_ad.mp4)
 Лаунчер для Android TV и проекторов на Android 8+. Главный экран с избранным, часами и обоями. Оформление меняется с компьютера по Wi-Fi.
 
 [Скачать APK 1.1.3](https://github.com/DimaPortnyaginWNN/android-tv-launcher/releases/download/v1.1.3/GugelGPT-TV-1.1.3.apk) · [Все выпуски](https://github.com/DimaPortnyaginWNN/android-tv-launcher/releases) · [Студия на этом ПК](http://127.0.0.1:38642/)
