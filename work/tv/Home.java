@@ -67,20 +67,45 @@ public class Home extends Activity {
   super.onCreate(b);prefs=getSharedPreferences("options",0);audio=(AudioManager)getSystemService(AUDIO_SERVICE);
   Pairing.migrate(this);remote=new Remote(this);immersive();desk=new Desk();setContentView(desk);desk.requestFocus();
  }
- @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immersive();}
- @Override public void onResume(){super.onResume();remote.active=true;if(!desk.styling&&!desk.fromStyle)scan();if(desk.library)desk.buildGrid(false);desk.invalidate();desk.removeCallbacks(desk.tick);desk.tick.run();}
+ @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immersive();
+  if(desk!=null){if(f)desk.interact();else desk.stopIdle();}
+ }
+ @Override protected void onNewIntent(Intent intent){
+  super.onNewIntent(intent);
+  if(desk!=null)desk.interact();
+ }
+ boolean wakeTouch;
+ @Override public boolean dispatchTouchEvent(MotionEvent e){
+  if(desk!=null){
+   boolean woke=desk.interact();
+   if(e.getActionMasked()==MotionEvent.ACTION_DOWN)wakeTouch=woke;
+   else if(woke)wakeTouch=true;
+   if(wakeTouch)return true;
+  }
+  return super.dispatchTouchEvent(e);
+ }
+ @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+  if(desk!=null&&(e.getActionMasked()==MotionEvent.ACTION_HOVER_MOVE||e.getActionMasked()==MotionEvent.ACTION_SCROLL))desk.interact();
+  return super.dispatchGenericMotionEvent(e);
+ }
+ @Override public void onResume(){super.onResume();remote.active=true;desk.interact();if(!desk.styling&&!desk.fromStyle)scan();if(desk.library)desk.buildGrid(false);desk.invalidate();desk.removeCallbacks(desk.tick);desk.tick.run();}
  Remote remote;
  @Override public void onDestroy(){if(remote!=null)remote.end();super.onDestroy();}
- @Override public void onPause(){remote.pause();desk.removeCallbacks(desk.tick);super.onPause();}
+ @Override public void onPause(){desk.stopIdle();remote.pause();desk.removeCallbacks(desk.tick);super.onPause();}
  @Override public boolean dispatchKeyEvent(KeyEvent e){
   int k=e.getKeyCode();
+  if(desk!=null){
+   boolean woke=desk.interact();
+   if(k!=KeyEvent.KEYCODE_VOLUME_UP&&k!=KeyEvent.KEYCODE_VOLUME_DOWN&&k!=KeyEvent.KEYCODE_VOLUME_MUTE&&k!=KeyEvent.KEYCODE_POWER
+     &&desk.idle.consume(k,e.getAction()==KeyEvent.ACTION_UP,e.getRepeatCount()>0,woke))return true;
+  }
   if(desk!=null&&desk.homeVisible()&&(k==KeyEvent.KEYCODE_MENU||k==KeyEvent.KEYCODE_M||k==KeyEvent.KEYCODE_F1)){
    if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)desk.toggleMenu();
    return true;
   }
   return super.dispatchKeyEvent(e);
  }
- @Override public void onBackPressed(){if(desk.drawer.open)desk.drawer.setOpen(false);else if(desk.styling)desk.styleBack();else if(desk.sources||desk.preview)desk.cancelPhoto();else if(desk.library)desk.leaveGrid();else if(desk.panel)desk.panel(false);else if(desk.menu.expanded)desk.toggleMenu();else if(!isHome())finish();else desk.select(1,0);}
+ @Override public void onBackPressed(){if(desk.interact())return;if(desk.drawer.open)desk.drawer.setOpen(false);else if(desk.styling)desk.styleBack();else if(desk.sources||desk.preview)desk.cancelPhoto();else if(desk.library)desk.leaveGrid();else if(desk.panel)desk.panel(false);else if(desk.menu.expanded)desk.toggleMenu();else if(!isHome())finish();else desk.select(1,0);}
  boolean isHome(){ResolveInfo r=getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0);return r!=null&&getPackageName().equals(r.activityInfo.packageName);}
  void msg(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void launch(Intent i){try{startActivity(i);}catch(Exception e){msg("Не удалось открыть. Проверь приложение в настройках.");}}
@@ -327,6 +352,41 @@ public class Home extends Activity {
    if(option>=13)stroke(c,new RectF(option==13?941:1159,714,option==13?1145:1472,792),39,a[2]);c.restore();
   }
   final HomeMenu menu=new HomeMenu();
+  final IdleTimer idle=new IdleTimer();
+  float idleAmount;
+  ValueAnimator idleFade;
+  final Runnable idleTask=new Runnable(){
+   public void run(){
+    if(!remote.active||!Home.this.hasWindowFocus())return;
+    boolean eligible=homeVisible()&&!drawer.open&&remote.player==null&&remote.pixel==null&&remote.mirror==null
+      &&remote.studio.before==null&&!remote.studio.loading;
+    long left=idle.remaining(SystemClock.uptimeMillis(),eligible);
+    if(left>0)postDelayed(this,left);
+    else fadeIdle(1);
+   }
+  };
+  void fadeIdle(float target){
+   if(idleFade!=null)idleFade.cancel();
+   idleFade=ValueAnimator.ofFloat(idleAmount,target);
+   idleFade.setDuration(target==1?900:220);
+   idleFade.addUpdateListener(v->{idleAmount=(Float)v.getAnimatedValue();invalidate();});
+   idleFade.start();
+  }
+  boolean interact(){
+   removeCallbacks(idleTask);
+   boolean woke=idle.reset(SystemClock.uptimeMillis());
+   if(woke)fadeIdle(0);
+   if(remote.active&&Home.this.hasWindowFocus())postDelayed(idleTask,IdleTimer.DELAY);
+   return woke;
+  }
+  void stopIdle(){
+   removeCallbacks(idleTask);
+   idle.reset(SystemClock.uptimeMillis());
+   if(idleFade!=null)idleFade.cancel();
+   idleAmount=0;invalidate();
+  }
+  float dimControls(){return homeVisible()&&!drawer.open?idleAmount:0;}
+
   ValueAnimator controls;
   float panelAmount;
   boolean homeVisible(){return !styling&&!library&&!sources&&!panel&&!preview&&slide==0;}
@@ -459,7 +519,10 @@ public class Home extends Activity {
     p.setColor(adaptive==null?a[2]:adaptive[0]);c.drawText(digits,x,cy-(p.descent()+p.ascent())/2,p);
    }
    if(pixel&&adaptive!=null)p.setShadowLayer(7,0,2,ClockColors.light(adaptive[4])<.18f?0x44ffffff:0x77000000);
-   if(v[4]==0)text(c,label,x,design.clock.bottom-23,30,adaptive==null?a[2]:adaptive[4],1,true);
+   if(v[4]==0&&dimControls()<1){
+    int color=adaptive==null?a[2]:adaptive[4];
+    text(c,label,x,design.clock.bottom-23,30,(color&0xffffff)|(Math.round(Color.alpha(color)*(1-dimControls()))<<24),1,true);
+   }
    p.clearShadowLayer();
    if(depth!=null&&level>0)depth.apply(c,level,Math.max(getWidth()/1536f,getHeight()/864f)*1.004f,Math.min(getWidth()/1536f,getHeight()/864f));
    c.restore();
@@ -726,11 +789,18 @@ public class Home extends Activity {
    if(styling)frameStyle(c,a);
    if(library||sources)rect(c,-2000,-2000,6000,6000,0,0xb8100e21);
    float t=level();if(bg>=3&&!library&&!sources)rect(c,-2000,-2000,6000,6000,0,(Math.round(t*51)<<24)|0x100e21);
-   CanvasDesign design=remote.studio.design;if(design.show("brand")){p.setShadowLayer(7,0,2,0xaa000000);ico(c,"star",102,78,46,a[0]);text(c,"GugelGPT TV",136,78,35,white,2,false);p.clearShadowLayer();}
+   CanvasDesign design=remote.studio.design;float hidden=dimControls();
+   if(hidden<1&&design.show("brand")){
+    if(hidden>0)c.saveLayerAlpha(0,0,500,140,Math.round((1-hidden)*255));
+    p.setShadowLayer(7,0,2,0xaa000000);ico(c,"star",102,78,46,a[0]);text(c,"GugelGPT TV",136,78,35,white,2,false);p.clearShadowLayer();
+    if(hidden>0)c.restore();
+   }
 
    if(library||sources){if(library)drawGrid(c,a);else drawSources(c,a);c.restore();return;}
    if(t<1){layer(c,0,864,1-t);drawClock(c,a,true);c.restore();}
    if(t>0){layer(c,0,864,t);drawClock(c,a,false);c.restore();}
+   if(hidden>=1){c.restore();return;}
+   if(hidden>0)c.saveLayerAlpha(0,0,1536,864,Math.round((1-hidden)*255));
    if(slide<1||preview){
     if(design.show("favorites"))text(c,"Избранное",80,railTop()-45,30,white,2,false);
     int end=itemCount();
@@ -771,6 +841,7 @@ public class Home extends Activity {
     if(row==2)c.restore();
 
    }
+   if(hidden>0)c.restore();
    if(slide>0)drawSheet(c,a);drawer.draw(c,a);c.restore();
   }
   Map<String,Drawable> appIcons=new HashMap<>();

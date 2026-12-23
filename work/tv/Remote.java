@@ -84,6 +84,8 @@ final class Remote {
   if(!id.isEmpty())new Thread(()->{try{Update.load(a,"remote/bye?id="+id,new ByteArrayOutputStream(),256);}catch(Exception ignored){}}).start();
  }
  void command(String cmd,JSONObject o)throws Exception{
+  boolean frame=cmd.equals("studio")&&o.optString("op").equals("frame");
+  if(active&&!frame&&a.desk.interact()&&Arrays.asList("up","down","left","right","ok","menu","home","back").contains(cmd))return;
   if(cmd.equals("louder")||cmd.equals("quieter")){a.audio.adjustStreamVolume(3,cmd.equals("louder")?1:-1,AudioManager.FLAG_SHOW_UI);return;}
   if(cmd.equals("studio")){try{studio.action(o);}catch(Exception ex){studio.note("Ошибка команды Devices");}return;}
   if(!active)return;
