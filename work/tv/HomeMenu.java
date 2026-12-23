@@ -10,5 +10,12 @@ final class HomeMenu {
   expanded=!expanded;
   return clamp(lastFavorite,n);
  }
+ static int quickStep(int col,int dx){return (col+dx+4)%4;}
+ static int step(int index,int dy){return Math.max(0,Math.min(6,index+dy));}
+ static int center(int i){return 167+78*i+20*(i/3);}
+ static int hit(float y){
+  for(int i=0;i<7;i++)if(y>=center(i)-39&&y<center(i)+39)return i;
+  return -1;
+ }
  static float shift(float shown){return (1-shown)*169;}
 }

@@ -18,7 +18,7 @@ final class CanvasDesign {
  }
  void begin()throws Exception{backup=new JSONObject(config.toString());}
  void restore(){if(backup!=null){config=backup;backup=null;Arrays.fill(masks,null);}}
- int get(String k){return config.optInt(k,0);}
+ int get(String k){return config.optInt(k,k.equals("heading")?1:0);}
  boolean show(String k){return get(k)==0;}
  void clearPhoto(){maps[3]=null;config.remove("amount3");config.remove("mask3");masks[3]=null;a.prefs.edit().putString("canvas13",config.toString()).apply();}
  void position(float x,float y,float w,float h){

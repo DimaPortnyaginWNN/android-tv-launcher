@@ -14,7 +14,23 @@ import javax.net.ssl.*;
 import org.json.JSONObject;
 
 final class Update {
- static boolean busy;
+ static boolean busy,available,probing;
+ static long nextProbe;
+ static void probe(Home a){
+  if(probing||busy||android.os.SystemClock.elapsedRealtime()<nextProbe)return;
+  probing=true;
+  new Thread(()->{
+   JSONObject cloudInfo=manifest(a,true),localInfo=manifest(a,false);
+   int newest=Math.max(cloudInfo==null?0:cloudInfo.optInt("code"),localInfo==null?0:localInfo.optInt("code"));
+   a.runOnUiThread(()->{
+    probing=false;
+    nextProbe=android.os.SystemClock.elapsedRealtime()+(newest==0?300000L:21600000L);
+    if(newest==0||busy)return;
+    try{available=newest>a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionCode;}catch(Exception ignored){}
+    if(!a.isDestroyed())a.desk.invalidate();
+   });
+  },"Release badge").start();
+ }
  static void message(Activity a,String msg){Toast.makeText(a,msg,Toast.LENGTH_LONG).show();}
  static void install(Activity a,File f){
   if(!a.getPackageManager().canRequestPackageInstalls()){
@@ -90,6 +106,7 @@ final class Update {
     boolean useCloud=online!=null&&(lan==null||online.getInt("code")>=lan.getInt("code"));
     JSONObject info=useCloud?online:lan;if(info==null)throw new IOException();
     int version=info.getInt("code");
+    a.runOnUiThread(()->{available=version>local.versionCode;if(a instanceof Home&&!a.isDestroyed())((Home)a).desk.invalidate();});
     if(version<=local.versionCode){a.runOnUiThread(()->{busy=false;if(!a.isDestroyed())message(a,"Уже установлена актуальная версия "+local.versionName);});return;}
     a.runOnUiThread(()->{if(!a.isDestroyed())message(a,"Загружаю обновление по Wi-Fi…");});
     File apk=new File(a.getCacheDir(),"update.apk"),temp=new File(a.getCacheDir(),"incoming.apk");

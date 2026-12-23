@@ -37,7 +37,7 @@ header{margin-bottom:20px}section,form{padding:20px;background:var(--card);borde
 (()=>{
 const dash=$('dashboard'), watch=document.createElement('div'),footer=dash.querySelector('footer');
 watch.append($('mirror'),dash.querySelector('main'));dash.prepend($('studio'));$('studio').append(watch);watch.hidden=true;
-document.title='GugelGPT TV · Студия';$('pair').querySelector('h1').textContent='Студия GugelGPT TV';$('pair').querySelector('p').textContent='Открой ☰ → Пульт на проекторе и введи шесть цифр с экрана. Если пульт уже подключён в Devices, сначала отключи его там.';
+document.title='GugelGPT TV · Студия';$('pair').querySelector('h1').textContent='Студия GugelGPT TV';$('pair').querySelector('p').textContent='Открой ☰ → Настройки → Подключение пульта на проекторе (в версии 1.0 — ☰ → Пульт) и введи шесть цифр с экрана. Если пульт уже подключён в Devices, сначала отключи его там.';
 let tab=0,active=true,st=null,stamp=0,last=0,freeze=0,paired,upload=false,preview='',pkg='',pins='',sending=Promise.resolve();
 const say=s=>$('feedback').textContent=s;
 const buttons=[...$('tabs').children];
@@ -95,7 +95,7 @@ $('picture').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run(a
 const glass=$('glass'), board=$('surface'), brush=board.getContext('2d'),handle=$('handle'),rack=$('rack');
 let gesture=null,paintMode=false,hover=null,wallLoaded=false,previewWait=0,framePending=false;
 const canvasOp=(field,value,extra={})=>command({op:'canvas',field,value,...extra});
-const options={quick:['Быстрый доступ','По кнопке ☰','Всегда','Скрыт'],heading:['Заголовок доступа','Виден','Скрыт'],labels:['Подписи кнопок','Видны','Скрыты'],brand:['GugelGPT TV','Виден','Скрыт'],favorites:['«Избранное»','Видно','Скрыто'],depth:['Глубина','Включена','Выключена']};
+const options={quick:['Быстрый доступ','По кнопке ☰','Всегда','При фокусе'],heading:['Заголовок доступа','Виден','Скрыт'],labels:['Подписи кнопок','Видны','Скрыты'],brand:['GugelGPT TV','Виден','Скрыт'],favorites:['«Избранное»','Видно','Скрыто'],depth:['Глубина','Включена','Выключена']};
 for(const [field,[title,...values]] of Object.entries(options)){
  const l=document.createElement('label'),s=document.createElement('select');l.append(title,s);$('details13').append(l);s.id='set-'+field;
  values.forEach((v,i)=>s.add(new Option(v,i)));s.onchange=()=>canvasOp(field,+s.value)

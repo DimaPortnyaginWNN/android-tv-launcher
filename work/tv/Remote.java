@@ -104,7 +104,7 @@ final class Remote {
     if(d.library)d.leaveGrid();
     if(d.panel)d.panel(false);
     if(d.styling)d.finishStyle(false);
-    if(d.menu.expanded)d.toggleMenu();d.vol=false;d.select(1,0);d.invalidate();
+    d.drawer.setOpen(false);if(d.menu.expanded)d.toggleMenu();d.select(1,0);d.invalidate();
    }return;
   }
   if(player!=null){
@@ -119,7 +119,7 @@ final class Remote {
    }return;
   }
   if(!a.hasWindowFocus())return;
-  if(cmd.equals("menu")||cmd.equals("up")&&a.desk.homeVisible()&&!a.desk.menu.expanded&&a.desk.col-a.desk.first<a.desk.layout.cols()){a.desk.toggleMenu();return;}
+  if(cmd.equals("menu")||cmd.equals("up")&&!a.desk.drawer.open&&a.desk.homeVisible()&&!a.desk.menu.expanded&&a.desk.col-a.desk.first<a.desk.layout.cols()){a.desk.toggleMenu();return;}
   if(cmd.equals("back")){a.onBackPressed();return;}
   int k=Arrays.asList("up","down","left","right","ok").indexOf(cmd);
   if(k<0)return;

@@ -80,7 +80,7 @@ public class Home extends Activity {
   }
   return super.dispatchKeyEvent(e);
  }
- @Override public void onBackPressed(){if(desk.styling)desk.styleBack();else if(desk.sources||desk.preview)desk.cancelPhoto();else if(desk.library)desk.leaveGrid();else if(desk.panel)desk.panel(false);else if(desk.vol){desk.vol=false;desk.invalidate();}else if(desk.menu.expanded)desk.toggleMenu();else if(!isHome())finish();else desk.select(1,0);}
+ @Override public void onBackPressed(){if(desk.drawer.open)desk.drawer.setOpen(false);else if(desk.styling)desk.styleBack();else if(desk.sources||desk.preview)desk.cancelPhoto();else if(desk.library)desk.leaveGrid();else if(desk.panel)desk.panel(false);else if(desk.menu.expanded)desk.toggleMenu();else if(!isHome())finish();else desk.select(1,0);}
  boolean isHome(){ResolveInfo r=getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0);return r!=null&&getPackageName().equals(r.activityInfo.packageName);}
  void msg(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void launch(Intent i){try{startActivity(i);}catch(Exception e){msg("Не удалось открыть. Проверь приложение в настройках.");}}
@@ -235,7 +235,7 @@ public class Home extends Activity {
   int brand(App a){for(int i=0;i<4;i++)if(Arrays.asList(candidates[i]).contains(a.pkg))return i;return 4;}
   void showGrid(int slot){
    remote.studio.rollback();
-   library=true;assignSlot=slot;vol=false;tab=filter=0;buildGrid(true);animateEntry();
+   library=true;assignSlot=slot;tab=filter=0;buildGrid(true);animateEntry();
   }
   void leaveGrid(){library=false;assignSlot=-1;invalidate();}
   final Layout layout=new Layout();
@@ -247,7 +247,7 @@ public class Home extends Activity {
   void startStyle(){
    remote.studio.rollback();
    if(sheet!=null)sheet.cancel();slide=0;
-   if(shift!=null)shift.cancel();progress=1;vol=false;styling=true;option=0;moving=grab=false;fromStyle=false;
+   if(shift!=null)shift.cancel();progress=1;styling=true;option=0;moving=grab=false;fromStyle=false;
    original=new ArrayList<>(slots);prior=layout.v.clone();startingFirst=first;first=0;fixFocus();animateEntry();
   }
   void finishStyle(boolean apply){
@@ -334,11 +334,16 @@ public class Home extends Activity {
   int quickMode(){return homeVisible()?remote.studio.design.get("quick"):0;}
   float railTop(){return layout.top()+HomeMenu.shift(quickMode()==1?1:level());}
   int itemCount(){return homeVisible()?menu.count(slots.size()):slots.size()+2;}
+  final SettingsDrawer drawer=new SettingsDrawer(Home.this,this);
   void toggleMenu(){
+   if(drawer.open){drawer.setOpen(false);return;}
    if(!homeVisible())return;
    if(controls!=null)controls.cancel();
    if(shift!=null)shift.cancel();
-   col=menu.toggle(row,col,slots.size());row=1;vol=false;fixFocus();
+   int favorite=menu.toggle(row,col,slots.size());
+   row=menu.expanded?2:1;col=menu.expanded?0:favorite;fixFocus();
+   if(menu.expanded)Update.probe(Home.this);
+
    controls=ValueAnimator.ofFloat(panelAmount,menu.expanded?1:0);
    controls.setDuration(270);controls.setInterpolator(new android.view.animation.DecelerateInterpolator());
    controls.addUpdateListener(v->{panelAmount=(Float)v.getAnimatedValue();invalidate();});controls.start();
@@ -418,6 +423,7 @@ public class Home extends Activity {
   int first=0;float fromFirst=0;
   float offset(){return fromFirst+(first-fromFirst)*progress;}
   void fixFocus(){
+   if(row==2&&homeVisible()&&!menu.expanded&&quickMode()!=1){row=1;col=menu.clamp(menu.lastFavorite,slots.size());}
    if(row==1)col=Math.min(col,itemCount()-1);first=layout.firstVisible(first,itemCount());
    if(row==1)first=pinOffset(first,col);fromFirst=first;oldCol=col;oldRow=row;progress=1;invalidate();
   }
@@ -608,13 +614,13 @@ public class Home extends Activity {
 
   Paint p=new Paint(7);HashMap<String,Bitmap> bitmaps=new HashMap<>();
   int row=1,col=0,bg=prefs.getInt("bg",0),old=bg,prev=bg,choice=bg;
-  boolean auto=prefs.getBoolean("auto",true),before=auto,panel=false,vol=false;
+  boolean auto=prefs.getBoolean("auto",true),before=auto,panel=false;
   float slide=0,fade=1,progress=1;int oldRow=1,oldCol=0;
   ValueAnimator sheet,shift,blend;
   String[] names={"Сумерки","Горное озеро","Пески"};
-  String[] icons={"grid","wifi","bt","volume","gear","wall"},quick={"Все приложения","Wi-Fi","Bluetooth","Звук","Настройки","Стиль"};
+  String[] icons={"grid","search","wall","gear"},quick={"Все приложения","Поиск","Стиль","Настройки"};
   String[] brands={"yt","kp","nf","rt"};
-  int[] widths={296,162,219,157,239,170};
+  final int[] widths={300,180,180,238};
   int[][] colors={{0xffddc6ff,0xff332e48,0xffece0ff,0xff19152b,0xffc5daff,0xff273964},{0xff9becd3,0xff183d39,0xffd5f9ef,0xff092523,0xffbce7f2,0xff113f4b},{0xffffbe93,0xff50332b,0xffffeadd,0xff2e1b18,0xffffd99c,0xff583318},new int[6],new int[6]};
   int[] from=colors[0];
   int[] palette(){int[] goal=colors[auto?bg:0];if(fade>=1)return goal;int[] a=new int[6];for(int i=0;i<6;i++)a[i]=(Integer)new ArgbEvaluator().evaluate(fade,from[i],goal[i]);return a;}
@@ -641,16 +647,22 @@ public class Home extends Activity {
   }
   void ico(Canvas c,String key,float x,float y,float s,int color){pic(c,key,x-s/2,y-s/2,s,s,color,255);}
   RectF bounds(int r,int i){
-   if(r==0&&i==0)return new RectF(662,48,884,108);
-   if(r==0&&i==1)return new RectF(902,48,1146,108);
-   if(r==0){i-=2;return new RectF(1168+i*74,48,1228+i*74,108);}
+
    if(r==1){
     int cols=layout.cols();float x=layout.left()+(layout.rows()==1?i-offset():i%cols)*(layout.width()+layout.gap());
     float y=railTop()+(layout.rows()==1?0:i/cols-offset()/cols)*layout.pitch();
     return new RectF(x,y,x+layout.width(),y+layout.height());
    }
-   float x=80;for(int a=0;a<i;a++)x+=widths[a]+16;
-   return new RectF(x,744,x+widths[i],810);
+   boolean labels=remote.studio.design.show("labels");
+   float left=labels?292:576;
+   for(int a=0;a<i;a++)left+=(labels?widths[a]:78)+18;
+   return new RectF(left,738,left+(labels?widths[i]:78),810);
+  }
+  int nearestQuick(float x){
+   int best=0;
+   for(int i=1;i<4;i++)if(Math.abs(bounds(2,i).centerX()-x)<Math.abs(bounds(2,best).centerX()-x))best=i;
+   return best;
+
   }
   String shortName(String s){p.setTypeface(medium);p.setTextSize(21);int m=p.breakText(s,true,178,null);return m<s.length()?s.substring(0,m)+"…":s;}
   LinearGradient vgrad=new LinearGradient(0,0,0,864,new int[]{0x520d0b20,0x000d0b20,0x140d0b20,0xbd0d0b20,0xfa0d0b20},new float[]{0,.27f,.46f,.7f,1},Shader.TileMode.CLAMP);
@@ -670,11 +682,7 @@ public class Home extends Activity {
    if(library||sources)rect(c,-2000,-2000,6000,6000,0,0xb8100e21);
    float t=level();if(bg>=3&&!library&&!sources)rect(c,-2000,-2000,6000,6000,0,(Math.round(t*51)<<24)|0x100e21);
    CanvasDesign design=remote.studio.design;if(design.show("brand")){p.setShadowLayer(7,0,2,0xaa000000);ico(c,"star",102,78,46,a[0]);text(c,"GugelGPT TV",136,78,35,white,2,false);p.clearShadowLayer();}
-   if(t>0){layer(c,0,148,t);c.translate(0,-32*(1-t));
-   for(int i=0;i<3;i++){float x=1198+i*74;rect(c,x-30,48,60,60,30,a[3]&0xc7ffffff);ico(c,i==0?"search":i==1?"wifi":"gear",x,78,30,white);}
-   rect(c,662,48,222,60,30,a[1]);text(c,"Обновить",773,78,26,a[2],2,true);
-   rect(c,902,48,244,60,30,a[1]);text(c,remote.paired?"Пульт • Wi-Fi":"Пульт",1024,78,26,a[2],2,true);
-   ico(c,"avatar",1420,78,60,0);c.restore();}
+
    if(library||sources){if(library)drawGrid(c,a);else drawSources(c,a);c.restore();return;}
    if(t<1){layer(c,0,864,1-t);drawClock(c,a,true);c.restore();}
    if(t>0){layer(c,0,864,t);drawClock(c,a,false);c.restore();}
@@ -695,16 +703,30 @@ public class Home extends Activity {
     c.restore();
     if(styling&&moving){RectF mark=bounds(1,marked);mark.inset(-9,-9);stroke(c,mark,layout.v[10]==2?20:32,grab?Color.WHITE:a[0]);}
     if(preview){drawPreview(c,a);c.restore();return;}
-    float qa=quickMode()==1?1:quickMode()==2?0:t;
-    if(qa>0){layer(c,665,864,qa);c.translate(0,48*(1-qa));if(design.show("heading"))text(c,"Быстрый доступ",80,706,28,white,2,false);
-    for(int i=0;i<6;i++){RectF b=bounds(2,i);rect(c,b.left,b.top,b.width(),66,33,a[1]);float iconX=design.show("labels")?b.left+38:b.centerX();if(i==0){for(int j=-1;j<2;j++)for(int k=-1;k<2;k++)rect(c,iconX-3+j*8,774+k*8,6,6,1,a[0]);}else ico(c,icons[i],iconX,777,29,a[0]);if(design.show("labels"))text(c,quick[i],b.left+66,777,24,a[2],2,false);}
+    float qa=quickMode()==1?1:quickMode()==2&&row!=2?0:t;
+    if(qa>0){layer(c,658,864,qa);c.translate(0,48*(1-qa));
+     if(design.show("heading"))text(c,"Быстрый доступ",768,699,24,a[2],2,true);
+     for(int i=0;i<4;i++){
+      RectF b=bounds(2,i);boolean labels=design.show("labels");
+      rect(c,b.left,b.top,b.width(),72,36,a[1]);
+      float x=labels?b.left+41:b.centerX();
+      if(i==0){for(int j=-1;j<2;j++)for(int k=-1;k<2;k++)rect(c,x-3+j*9,771+k*9,6,6,2,a[0]);}
+      else ico(c,icons[i],x,774,31,a[0]);
+      if(labels)text(c,quick[i],b.left+70,774,25,a[2],2,false);
+      if(i==3&&Update.available){
+       rect(c,x+6,752,18,18,9,a[1]);rect(c,x+9,755,12,12,6,0xffff987f);
+      }
+     }
+
     c.restore();}if(styling){drawEditor(c,a);c.restore();return;}
     RectF b=bounds(row,col),o=bounds(oldRow,oldCol);b.inset(row==1?-10:-6,row==1?-10:-6);o.inset(oldRow==1?-10:-6,oldRow==1?-10:-6);
     b.offset(0,row==1?-3:0);o.offset(0,oldRow==1?-3:0);
+    if(row==2){layer(c,0,864,qa);c.translate(0,48*(1-qa));}
     stroke(c,new RectF(o.left+(b.left-o.left)*progress,o.top+(b.top-o.top)*progress,o.right+(b.right-o.right)*progress,o.bottom+(b.bottom-o.bottom)*progress),row==1?(layout.v[10]==2?20:32):40,a[0]);
-    if(vol){int cur=audio.getStreamVolume(3),max=Math.max(1,audio.getStreamMaxVolume(3));rect(c,746,652,382,76,38,a[0]);ico(c,"volume",786,690,30,a[3]);text(c,Math.round(cur*100f/max)+"%",820,690,24,a[3],2,false);rect(c,900,685,190,10,5,a[1]&0x60ffffff);rect(c,900,685,190f*cur/max,10,5,a[3]);rect(c,896+190f*cur/max,672,8,36,4,a[3]);}
+    if(row==2)c.restore();
+
    }
-   if(slide>0)drawSheet(c,a);c.restore();
+   if(slide>0)drawSheet(c,a);drawer.draw(c,a);c.restore();
   }
   Map<String,Drawable> appIcons=new HashMap<>();
  void drawSheet(Canvas c,int[] a){
@@ -728,7 +750,7 @@ public class Home extends Activity {
   void panel(boolean show){
    if(show){prev=bg;before=auto;choice=bg==3?5:bg;}else theme(prev,before);
    if(!show&&fromStyle){if(sheet!=null)sheet.cancel();slide=0;panel=false;fromStyle=false;styling=true;entry=1;invalidate();return;}
-   panel=show;vol=false;if(sheet!=null)sheet.cancel();sheet=ValueAnimator.ofFloat(slide,show?1:0);sheet.setDuration(330);sheet.setInterpolator(new android.view.animation.DecelerateInterpolator());sheet.addUpdateListener(v->{slide=(Float)v.getAnimatedValue();invalidate();});sheet.start();
+   panel=show;if(sheet!=null)sheet.cancel();sheet=ValueAnimator.ofFloat(slide,show?1:0);sheet.setDuration(330);sheet.setInterpolator(new android.view.animation.DecelerateInterpolator());sheet.addUpdateListener(v->{slide=(Float)v.getAnimatedValue();invalidate();});sheet.start();
   }
   void save(){prefs.edit().putInt("bg",bg).putBoolean("auto",auto).apply();prev=bg;before=auto;panel(false);}
   void theme(int id,boolean adapt){
@@ -736,18 +758,21 @@ public class Home extends Activity {
    if(blend!=null)blend.cancel();from=palette();old=bg;bg=id;auto=adapt;fade=0;blend=ValueAnimator.ofFloat(0,1);blend.setDuration(old==bg?270:450);blend.addUpdateListener(v->{fade=(Float)v.getAnimatedValue();invalidate();});blend.start();
   }
   void select(int r,int i){
-   if(r==1)menu.lastFavorite=i;if(row==r&&col==i)return;float origin=offset();if(shift!=null)shift.cancel();fromFirst=origin;if(r==1)first=pinOffset(first,i);oldRow=row;oldCol=col;row=r;col=i;vol=false;progress=0;
+   if(r==1)menu.lastFavorite=i;if(row==r&&col==i)return;float origin=offset();if(shift!=null)shift.cancel();fromFirst=origin;if(r==1)first=pinOffset(first,i);oldRow=row;oldCol=col;row=r;col=i;progress=0;
    shift=ValueAnimator.ofFloat(0,1);shift.setDuration(180);shift.setInterpolator(new android.view.animation.DecelerateInterpolator());shift.addUpdateListener(v->{progress=(Float)v.getAnimatedValue();invalidate();});shift.start();
   }
   void activate(){
+   if(drawer.open){drawer.activate();return;}
    if(styling){styleAction();return;}
    if(library){gridClick();return;}if(sources||preview){photoClick();return;}if(panel){if(choice==5){sources();return;}if(choice==3){theme(bg,!auto);}else save();return;}
    if(row==1){if(menu.expanded&&col<slots.size())toggleMenu();open(col);return;}
-   if(row==0){if(col==0)Update.check(Home.this);else if(col==1)remote.show();else if(col==2)searchApps();else if(col==3)setting(Settings.ACTION_WIFI_SETTINGS);else if(col==4)setting(Settings.ACTION_SETTINGS);else new AlertDialog.Builder(Home.this).setTitle("GugelGPT TV  •  0.12").setMessage("Вправо — больше плиток. Удерживай OK для редактирования. В разделе Файлы доступны память и USB. Обновить — получить новую версию с ПК.").setNeutralButton("Диагностика",(dlg,n)->Diagnostics.show(Home.this)).setPositiveButton("Закрыть",null).show();return;}
    switch(col){
-    case 0:showGrid(-1);break;case 1:setting(Settings.ACTION_WIFI_SETTINGS);break;case 2:setting(Settings.ACTION_BLUETOOTH_SETTINGS);break;
-    case 3:vol=!vol;invalidate();break;case 4:setting(Settings.ACTION_SETTINGS);break;case 5:startStyle();
+    case 0:showGrid(-1);break;
+    case 1:searchApps();break;
+    case 2:startStyle();break;
+    case 3:drawer.setOpen(true);break;
    }
+
   }
   boolean held;
   boolean ok(int k){return k==23||k==66||k==160||k==96;}
@@ -755,6 +780,7 @@ public class Home extends Activity {
    if(ok(k)){if(e.getRepeatCount()==0){held=false;e.startTracking();}return true;}
    if(k<19||k>22)return super.onKeyDown(k,e);
    int dx=k==21?-1:k==22?1:0,dy=k==19?-1:k==20?1:0;
+   if(drawer.open){drawer.move(dx,dy);return true;}
    if(styling){styleChange(dx,dy);return true;}
    if(library){gridMove(dx,dy);return true;}
    if(sources||preview){photoMove(dx,dy);return true;}
@@ -765,20 +791,19 @@ public class Home extends Activity {
     else{choice=(choice+dx+3)%3;theme(choice,auto);}
     invalidate();return true;
    }
-   if(vol&&dx!=0){try{audio.adjustStreamVolume(3,dx,0);}catch(Exception ex){msg("Используй кнопки громкости пульта");}invalidate();return true;}
-   if(dx!=0){select(row,row==1?Math.max(0,Math.min(itemCount()-1,col+dx)):(col+dx+6)%6);}
+   if(dx!=0){select(row,row==1?Math.max(0,Math.min(itemCount()-1,col+dx)):HomeMenu.quickStep(col,dx));}
+
    else{
     int cols=layout.cols(),last=itemCount()-1;
     if(row==1){
      int local=col-first,which=local/cols;
      if(layout.rows()==2&&dy>0&&which==0&&first+cols<=last)select(1,Math.min(last,col+cols));
      else if(layout.rows()==2&&dy<0&&which==1)select(1,col-cols);
-     else if(dy>0&&quickMode()==1)select(2,Math.max(0,Math.min(5,col)));
-     else if(dy>0&&quickMode()==2)return true;
-     else if(!menu.expanded){if(dy<0&&e.getRepeatCount()>=3)toggleMenu();}
-     else select(dy<0?0:2,Math.max(0,Math.min(5,Math.round((bounds(1,col).centerX()-180)/232))));
-    }else if((row==0&&dy>0)||(row==2&&dy<0)){
-     int line=(row==2&&layout.rows()==2&&first+cols<=last)?cols:0;
+     else if(dy>0&&(menu.expanded||quickMode()==1))select(2,nearestQuick(bounds(1,col).centerX()));
+     else if(!menu.expanded&&dy<0&&e.getRepeatCount()>=3)toggleMenu();
+    }else if(row==2&&dy<0){
+     int line=(layout.rows()==2&&first+cols<=last)?cols:0;
+
      int local=Math.round((bounds(row,col).centerX()-layout.left()-layout.width()/2)/(layout.width()+layout.gap()));
      select(1,Math.min(last,first+line+Math.max(0,Math.min(cols-1,local))));
     }
@@ -792,6 +817,7 @@ public class Home extends Activity {
    if(event.getAction()==MotionEvent.ACTION_DOWN){touchX=event.getX();touchTime=event.getEventTime();}
    if(event.getAction()==MotionEvent.ACTION_UP){
     float scale=Math.min(getWidth()/1536f,getHeight()/864f),x=(event.getX()-getWidth()/2f)/scale+768,y=(event.getY()-getHeight()/2f)/scale+432;
+    if(drawer.open){drawer.touch(x,y);return true;}
     if(styling){styleTap(x,y);return true;}
     if(homeVisible()&&y<135&&x<460){toggleMenu();return true;}
     if(!library&&!sources&&!panel&&!preview&&y>railTop()-16&&y<675+HomeMenu.shift(level())&&Math.abs(touchX-event.getX())>70*scale){select(1,touchX>event.getX()?Math.min(itemCount()-1,first+layout.capacity()):Math.max(0,first-1));return true;}
@@ -801,13 +827,12 @@ public class Home extends Activity {
     if(panel){
      if(y<435)panel(false);else if(y<536){if(x>1260)save();else if(x>=1015)sources();else if(x>=540&&x<900){choice=3;theme(bg,!auto);}}
      else if(x>=96&&x<=1440){choice=Math.min(2,(int)((x-96)/456));theme(choice,auto);invalidate();}
-    }else if(vol&&y>=652&&y<730){try{audio.setStreamVolume(3,Math.round(audio.getStreamMaxVolume(3)*Math.max(0,Math.min(1,(x-900)/190))),0);}catch(Exception ignored){}invalidate();}
-    else for(int r=menu.expanded?0:1;r<(quickMode()==1||menu.expanded&&quickMode()!=2?3:2);r++)for(int i=r==1?first:0;i<(r==1?Math.min(first+layout.capacity(),itemCount()):6);i++)if(bounds(r,i).contains(x,y)){select(r,i);if(r==1&&event.getEventTime()-touchTime>550)edit(i);else activate();return true;}
+    }else for(int r=1;r<=(quickMode()==1||menu.expanded&&(quickMode()!=2||row==2)?2:1);r++)for(int i=r==1?first:0;i<(r==1?Math.min(first+layout.capacity(),itemCount()):4);i++)if(bounds(r,i).contains(x,y)){
+     select(r,i);if(r==1&&event.getEventTime()-touchTime>550)edit(i);else activate();return true;
+    }
+
    }return true;
   }
  }
 }
-
-
-
 

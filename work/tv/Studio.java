@@ -120,7 +120,7 @@ final class Studio {
    a.prefs.edit().remove("custom:"+pkg).apply();icons.remove(pkg);note("Стандартная плитка");d.invalidate();return;
   }
   if(op.equals("canvas")){
-   begin();design.change(o,d.bg);if(design.get("quick")==2&&d.row==2)d.select(1,d.menu.clamp(d.menu.lastFavorite,a.slots.size()));
+   begin();design.change(o,d.bg);if(!d.menu.expanded&&design.get("quick")!=1&&d.row==2)d.select(1,d.menu.clamp(d.menu.lastFavorite,a.slots.size()));
   }else if(op.equals("style")){
    int i=o.getInt("index"),v=o.getInt("value");
    if(i<0||i>12||v<0||i==11&&(v>3||v==3&&!d.bitmaps.containsKey("bg3")))return;
