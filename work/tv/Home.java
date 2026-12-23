@@ -352,14 +352,54 @@ public class Home extends Activity {
    if(opacity>=1)c.save();else c.saveLayerAlpha(0,top,1536,bottom,Math.round(255*opacity));
   }
   final LinearGradient quietShade=new LinearGradient(0,0,0,864,new int[]{0x55101428,0x00101428,0x00101428,0xb0101428},new float[]{0,.29f,.52f,1},Shader.TileMode.CLAMP);
-  void shade(Canvas c){
-   float t=level();
+  void shade(Canvas c){shade(c,level());}
+  void shade(Canvas c,float t){
    if(t<1){p.setShader(quietShade);p.setAlpha(Math.round(255*(1-t)));c.drawRect(0,0,1536,864,p);}
    if(t>0){p.setAlpha(Math.round(255*t));p.setShader(hgrad);c.drawRect(0,0,1536,864,p);p.setShader(vgrad);c.drawRect(0,0,1536,864,p);}
    p.setShader(null);p.setAlpha(255);
   }
   final Typeface pixelFace=new Typeface.Builder(getAssets(),"GoogleSansFlex.ttf")
     .setFontVariationSettings("'wght' 950, 'ROND' 100, 'wdth' 105, 'opsz' 64").build();
+  final ClockSample[] samples={new ClockSample(),new ClockSample()};
+  final class ClockSample {
+   final int[] pixels=new int[ClockColors.W*ClockColors.H];
+   final int[] tones=new int[5],previous=new int[5],animated=new int[5];
+   int generation=-1,amount=-1;
+   float left,top,width,height,dateWidth,zoom;
+   ClockColors colors;
+   boolean ready;
+   int[] resolve(Bitmap image,boolean quiet,float x,float y,float w,float h,float dw,float bottom,DepthMap depth,int level){
+    float scale=Math.min(getWidth()/1536f,getHeight()/864f);
+    float cover=Math.max(getWidth()/1536f,getHeight()/864f)*1.004f/scale;
+    boolean changed=generation!=image.getGenerationId()||cover!=zoom;
+    if(changed){
+     if(ready)System.arraycopy(tones,0,previous,0,5);
+     zoom=cover;generation=image.getGenerationId();
+     Bitmap small=Bitmap.createBitmap(ClockColors.W,ClockColors.H,Bitmap.Config.ARGB_8888);
+     Canvas thumb=new Canvas(small);
+     thumb.scale(1/12f,1/12f);
+     thumb.drawBitmap(image,null,new RectF(0,0,1536,864),new Paint(3));
+     small.getPixels(pixels,0,ClockColors.W,0,0,ClockColors.W,ClockColors.H);
+     colors=new ClockColors(pixels);
+     shade(thumb,quiet?0:1);
+     if(!quiet&&bg>=3)thumb.drawColor(0x33100e21);
+     small.getPixels(pixels,0,ClockColors.W,0,0,ClockColors.W,ClockColors.H);
+     small.recycle();
+    }
+    int effective=depth==null?0:level;
+    if(changed||left!=x||top!=y||width!=w||height!=h||dateWidth!=dw||amount!=effective){
+     left=x;top=y;width=w;height=h;dateWidth=dw;amount=effective;
+     int[] picked=colors.pick(pixels,depth==null?null:depth.map,effective,
+      768+(x-768)/cover,432+(y-432)/cover,w/cover,h/cover,dw/cover,432+(bottom-432)/cover);
+     System.arraycopy(picked,0,tones,0,5);
+     if(!ready||fade>=1||old==bg)System.arraycopy(tones,0,previous,0,5);
+     ready=true;
+    }
+    if(fade>=1||old==bg)return tones;
+    for(int i=0;i<5;i++)animated[i]=ClockColors.mix(previous[i],tones[i],fade);
+    return animated;
+   }
+  }
   void drawClock(Canvas c,int[] a,boolean quiet){
    Date now=new Date();int[] v=layout.v;boolean pixel=v[0]>=5,stack=v[0]==5;
    int alignment=quiet?2:v[2];
@@ -384,8 +424,10 @@ public class Home extends Activity {
    x=design.clock.centerX();float cy=design.clock.top+h/2;
    DepthMap depth=bg<4&&design.show("depth")?design.maps[bg]:null;
    int level=design.config.optInt("amount"+bg,50);
+   Bitmap wall=bitmaps.get("bg"+bg);
+   int[] adaptive=auto&&wall!=null?samples[quiet?0:1].resolve(wall,quiet,x-tw/2,design.clock.top,tw,h,dw,design.clock.bottom,depth,level):null;
    if(depth!=null&&level>0)c.saveLayer(0,0,1536,864,null);else c.save();
-   if(bg<4)design.clip(c,bg);p.setShadowLayer(7,0,2,0x77000000);
+   if(bg<4)design.clip(c,bg);p.setShadowLayer(7,0,2,adaptive!=null&&ClockColors.light(adaptive[0])<.18f?0x44ffffff:0x77000000);
    if(v[0]==3){
     float radius=size/2;rect(c,x-radius,cy-radius,size,size,radius,a[3]&0xe0ffffff);
     c.save();c.translate(x,cy);p.setColor(a[0]);
@@ -400,7 +442,7 @@ public class Home extends Activity {
     float[] hsv=new float[3];Color.colorToHSV(a[0],hsv);
     float hue=hsv[0];Rect ink=new Rect();p.getTextBounds("0",0,1,ink);
     float base=cy-ink.exactCenterY();
-    int[] shades={a[2],a[0],Color.HSVToColor(new float[]{(hue+45)%360,.37f,1}),Color.HSVToColor(new float[]{(hue+320)%360,.42f,1})};
+    int[] shades=adaptive!=null?adaptive:new int[]{a[2],a[0],Color.HSVToColor(new float[]{(hue+45)%360,.37f,1}),Color.HSVToColor(new float[]{(hue+320)%360,.42f,1})};
     if(stack){
      for(int j=0;j<2;j++){String line=j==0?hh:mm;
       for(int i=0;i<line.length();i++){
@@ -409,12 +451,12 @@ public class Home extends Activity {
      }
     }else{
      float left=x-tw/2;p.setTextAlign(Paint.Align.LEFT);
-     for(int i=0;i<digits.length();i++){String s=digits.substring(i,i+1);p.setColor(shades[i%4]);c.drawText(s,left,base,p);left+=p.measureText(s);}
+     for(int i=0;i<digits.length();i++){String s=digits.substring(i,i+1);p.setColor(adaptive!=null&&digits.charAt(i)==':'?adaptive[0]:shades[(adaptive!=null&&i>digits.indexOf(':')?i-1:i)%4]);c.drawText(s,left,base,p);left+=p.measureText(s);}
     }
    }else if(v[0]!=4){
-    p.setColor(a[2]);c.drawText(digits,x,cy-(p.descent()+p.ascent())/2,p);
+    p.setColor(adaptive==null?a[2]:adaptive[0]);c.drawText(digits,x,cy-(p.descent()+p.ascent())/2,p);
    }
-   if(v[4]==0)text(c,label,x,design.clock.bottom-23,30,a[2],1,true);
+   if(v[4]==0)text(c,label,x,design.clock.bottom-23,30,adaptive==null?a[2]:adaptive[4],1,true);
    p.clearShadowLayer();
    if(depth!=null&&level>0)depth.apply(c,level,Math.max(getWidth()/1536f,getHeight()/864f)*1.004f,Math.min(getWidth()/1536f,getHeight()/864f));
    c.restore();
