@@ -47,7 +47,7 @@ node work/diagnostics/update.cjs --remote
 
 ## Авторы
 
-- [Дима](https://github.com/DimaPortnyaginWNN) — идея проекта, дизайн и тестирование на проекторе.
+- [Дима](https://github.com/DimaSelovek) — идея проекта, дизайн и тестирование на проекторе.
 - Астра ([OpenAI Codex](https://github.com/codex)) — ИИ-соавтор. Разработка лаунчера, браузерного редактора и системы обновлений.
 
 ## Компоненты
